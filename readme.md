@@ -5,7 +5,7 @@ Demonstrates that the eigensolver in PyCI can have CUDA cuSPARSE to be used for 
 
 ## Requirements
 
-1. data file
+1. data file \
 `data.npz` is a sparse matrix CSR array file generated from intermediate objects from PyCI test cases code, used as an ah hoc test input.
 ```python
 filename = "h2o_ccpvdz"
@@ -20,12 +20,12 @@ op = pyci.sparse_op(ham, wfn)
 np.savez('data.npz', data=op.data(), indptr=op.indptr(), indices=op.indices())
 ```
 
-2. Eigen and Spectra
+2. Eigen and Spectra \
 Include them in your `/usr/local/include/` before compiling
 
-3. cnpy
+3. cnpy \
 A C++ library for reading python numpy array files. Can be downloaded [here](https://github.com/rogersce/cnpy.git) \
-Installation guides: [from original author](https://github.com/rogersce/cnpy#installation) [adapted by Kevin](https://qchem-wikijs.deepfriedpancake.com/en/references/cnpy)
+Installation guides: [from original author](https://github.com/rogersce/cnpy#installation) [adapted by Kevin](https://qchem-wikijs.deepfriedpancake.com/en/references/cnpy) \
 Install and build this library in sibling directories of the directory containing this repo
 
 ## Compiling
