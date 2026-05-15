@@ -55,3 +55,6 @@ $ ./solve_sparse_gpu.out
 ground energy: -77.9701
 time taken: 6.21281[s]
 ```
+
+This sees a speed up of more than 4.5 times in `h2o_ccpvdz` from PyCI test data (size 42504 square matrix with 2061444 non zero elements).
+However, the version compiled with CMake and ran using python code using the function bindings is still faster, at 0.977 seconds.
