@@ -40,6 +40,23 @@ CudaSparseSymMatProd::CudaSparseSymMatProd(long nrow, long ncol, long nnz,
                       CUSPARSE_INDEX_64I,
                       CUSPARSE_INDEX_BASE_ZERO, 
                       CUDA_R_64F);        // Our data is 'double' (64-bit float)
+    
+    // setup cu variables that will be used repeatedly
+    cudaMalloc((void**)&d_x, ncol_ * sizeof(double));
+    cudaMalloc((void**)&d_y, nrow_ * sizeof(double));
+
+    cusparseCreateDnVec(&vecX, ncol_, d_x, CUDA_R_64F);
+    cusparseCreateDnVec(&vecY, nrow_, d_y, CUDA_R_64F);
+
+    // creates a temporary "scratchpad" buffer for cuSPARSE calculations
+    dBuffer = nullptr;
+    double alpha = 1.0;
+    double beta = 0.0;
+    // Ask cuSPARSE how much buffer space it needs for this specific matrix
+    cusparseSpMV_bufferSize(handle_, CUSPARSE_OPERATION_NON_TRANSPOSE,
+                            &alpha, mat_descr_, vecX, &beta, vecY, CUDA_R_64F,
+                            CUSPARSE_SPMV_ALG_DEFAULT, &bufferSize);
+    cudaMalloc(&dBuffer, bufferSize);
 }
 
 void CudaSparseSymMatProd::perform_op(const double* h_x, double* h_y) const {
@@ -47,25 +64,10 @@ void CudaSparseSymMatProd::perform_op(const double* h_x, double* h_y) const {
     double beta = 0.0; // We are calculating y = alpha * A * x + beta * y
 
     // 1. Allocate and copy the input vector 'x' to the GPU
-    double *d_x, *d_y;
-    cudaMalloc((void**)&d_x, ncol_ * sizeof(double));
-    cudaMalloc((void**)&d_y, nrow_ * sizeof(double));
     cudaMemcpy(d_x, h_x, ncol_ * sizeof(double), cudaMemcpyHostToDevice);
 
-    // 2. Create Dense Vector Descriptors for x and y
-    cusparseDnVecDescr_t vecX, vecY;
-    cusparseCreateDnVec(&vecX, ncol_, d_x, CUDA_R_64F);
-    cusparseCreateDnVec(&vecY, nrow_, d_y, CUDA_R_64F);
-
-    // 3. cuSPARSE needs a temporary "scratchpad" buffer for its calculations
-    size_t bufferSize = 0;
-    void* dBuffer = nullptr;
-    
-    // Ask cuSPARSE how much buffer space it needs for this specific matrix
-    cusparseSpMV_bufferSize(handle_, CUSPARSE_OPERATION_NON_TRANSPOSE,
-                            &alpha, mat_descr_, vecX, &beta, vecY, CUDA_R_64F,
-                            CUSPARSE_SPMV_ALG_DEFAULT, &bufferSize);
-    cudaMalloc(&dBuffer, bufferSize);
+    cusparseDnVecSetValues(vecX, d_x);
+    cusparseDnVecSetValues(vecY, d_y);
 
     // 4. THE EXECUTION: Run the highly optimized Matrix-Vector multiplication
     cusparseSpMV(handle_, CUSPARSE_OPERATION_NON_TRANSPOSE,
@@ -74,13 +76,6 @@ void CudaSparseSymMatProd::perform_op(const double* h_x, double* h_y) const {
 
     // 5. Copy the result back to the CPU for Spectra to use
     cudaMemcpy(h_y, d_y, nrow_ * sizeof(double), cudaMemcpyDeviceToHost);
-
-    // 6. Clean up (Again, in a real scenario, cache these rather than freeing!)
-    cudaFree(dBuffer);
-    cusparseDestroyDnVec(vecX);
-    cusparseDestroyDnVec(vecY);
-    cudaFree(d_x);
-    cudaFree(d_y);
 }
 
 CudaSparseSymMatProd::~CudaSparseSymMatProd() {
@@ -89,4 +84,10 @@ CudaSparseSymMatProd::~CudaSparseSymMatProd() {
     cudaFree(d_indptr_);
     cudaFree(d_indices_);
     cudaFree(d_data_);
+
+    cudaFree(dBuffer);
+    cusparseDestroyDnVec(vecX);
+    cusparseDestroyDnVec(vecY);
+    cudaFree(d_x);
+    cudaFree(d_y);
 }
